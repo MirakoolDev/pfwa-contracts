@@ -153,6 +153,8 @@ Winners call `claimWinnings()` on the winning option token. It burns the caller'
 | `PFWA` orchestrator | [`0x943F5d2E75afec6d3f75aaF2E7Cdf8fE5418eD33`](https://robinhoodchain.blockscout.com/address/0x943F5d2E75afec6d3f75aaF2E7Cdf8fE5418eD33) | — |
 | `BondingCurveToken` implementation (V2) | [`0x913d53E2fc37F3B4a2B67eE7c089B827054455b8`](https://robinhoodchain.blockscout.com/address/0x913d53E2fc37F3B4a2B67eE7c089B827054455b8) | — |
 | `CurveIntentForwarder` (pay from any chain, for the V2 factory) | [`0xcEb2344590d62F630d9f827A388210D0D3a16020`](https://robinhoodchain.blockscout.com/address/0xcEb2344590d62F630d9f827A388210D0D3a16020), [Sourcify](https://sourcify.dev/server/v2/contract/4663/0xcEb2344590d62F630d9f827A388210D0D3a16020) | — |
+| `PartnerMarkets` (tehcscreener launchpad markets, for the V2 factory) | [`0x0b3287Af34e52E06D21F1941a12310189708ba9a`](https://robinhoodchain.blockscout.com/address/0x0b3287Af34e52E06D21F1941a12310189708ba9a), [Sourcify](https://sourcify.dev/server/v2/contract/4663/0x0b3287Af34e52E06D21F1941a12310189708ba9a) | — |
+| `PartnerMarketsFactory` | [`0x38295AdE566A8e8FE9f2D8b20C55DB5D765e883E`](https://robinhoodchain.blockscout.com/address/0x38295AdE566A8e8FE9f2D8b20C55DB5D765e883E), [Sourcify](https://sourcify.dev/server/v2/contract/4663/0x38295AdE566A8e8FE9f2D8b20C55DB5D765e883E) | — |
 | `BondingCurveToken` option tokens | one EIP-1167 clone per market option — read via `getOptionTokenAddresses(marketId)` | — |
 
 Market counts are as of September 11, 2026 and can be checked by calling `marketCount()` on each factory.
@@ -182,6 +184,8 @@ PFWA was built over about six weeks inside the private pfwa.fun monorepo (fronte
 | [`src/PFWAMarketFactory.sol`](src/PFWAMarketFactory.sol) | Singleton factory: market creation, resolution, fee routing, PFWA buyback & burn, admin controls |
 | [`src/BondingCurveToken.sol`](src/BondingCurveToken.sol) | Per-option ERC-20 with linear bonding curve, buy/sell, fixed-price redemption |
 | [`src/CurveIntentForwarder.sol`](src/CurveIntentForwarder.sol) | Pay from any chain: buys an option's shares with ETH delivered by NEAR Intents to the order's deposit address, or refunds it. Tests in [`test/`](test) (unit, and a fork test against the live factory) |
+| [`src/PartnerMarkets.sol`](src/PartnerMarkets.sol) | Makes bonding curve markets on the V2 factory for a partner (a data provider whose numbers the markets settle on) and splits each market's creator fee onchain: `partnerBps` to the partner, the rest to the wallet that made the market. The protocol fee is untouched. Anyone can pay out the fees (`payPartner`, `claim`); the partner can move its payouts (`setPartner`); the resolver settles only markets made through the contract. Fork test in [`test/PartnerMarketsFork.t.sol`](test/PartnerMarketsFork.t.sol) |
+| [`src/PartnerMarketsFactory.sol`](src/PartnerMarketsFactory.sol) | Permissionless CREATE2 factory for `PartnerMarkets`: the address comes from all the settings, and `predict` gives it before deploying |
 | [`src/PFWA.sol`](src/PFWA.sol) | Relayer orchestrator for daily checkpoint and listing markets |
 | [`src/interfaces/IPFWAMarketFactory.sol`](src/interfaces/IPFWAMarketFactory.sol) | Minimal factory interface |
 | [`src/PFWAMarkets.sol`](src/PFWAMarkets.sol) | Documentation only: catalogue of supported market designs and their data sources |
@@ -193,6 +197,7 @@ These contracts are not permissionless end-to-end. It's worth being explicit abo
 
 - **Resolution is oracle-based.** Outcomes are set by the market creator (for user markets) or the protocol relayer/owner (for automated markets), using public Dune data. Bonding curve markets have no onchain dispute mechanism; order book markets add a 2-hour dispute window with a 50 USDG bond, settled by the owner multisig.
 - **Owner powers.** The factory owner can pause market creation, pause trading on a market, change the relayer, treasury, default curve and fee parameters, and recover stray ETH/ERC-20s. Per-market fees can only ever be **lowered** after creation.
+- **Partner markets.** The live `PartnerMarkets` for tehcscreener has partner and admin `0x85eb79DBCc50eB3DA0Ee10460109991E863d2666`, a 5000 bps (50%) partner share, and resolver `0x4f77C413e6B2c6463812EFAa2033373c075cd7d9`. Its settings are immutable except the partner address (changed only by the partner) and the resolver and admin (changed only by the admin). Nobody can withdraw fees except to the partner and the makers. Deployed compiled with solc 0.8.26 (cancun, 200 runs), Sourcify full match.
 - **Chain-specific config.** The PFWA token, DEX router and WETH addresses used for buyback & burn are set to Robinhood Chain defaults in `PFWAMarketFactory` and can be changed by the owner.
 
 ## Build
